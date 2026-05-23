@@ -1,4 +1,5 @@
 import type { User } from "firebase/auth";
+import type { MedNovaUserProfile, UserRole } from "@/types/mednova";
 
 export interface NurseSession {
   uid: string;
@@ -6,8 +7,16 @@ export interface NurseSession {
   displayName: string | null;
 }
 
+export interface AuthSession extends NurseSession {
+  role: UserRole;
+  hospitalId: string;
+  ward?: string;
+}
+
 export interface AuthState {
   nurse: NurseSession | null;
+  profile: MedNovaUserProfile | null;
+  session: AuthSession | null;
   firebaseUser: User | null;
   loading: boolean;
   ready: boolean;
@@ -17,4 +26,5 @@ export interface AuthState {
 export interface SignInCredentials {
   email: string;
   password: string;
+  expectedRole?: UserRole;
 }

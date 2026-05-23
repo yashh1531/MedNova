@@ -88,7 +88,6 @@ export function useBedsidePatientDisplay(patientId: string): BedsideDisplayState
 
   useEffect(() => {
     if (!deviceId || !firebaseRealtimeDatabaseReady) {
-      setDevice(null);
       return;
     }
 
@@ -97,14 +96,28 @@ export function useBedsidePatientDisplay(patientId: string): BedsideDisplayState
     );
   }, [deviceId]);
 
+  const activeDevice = useMemo(() => {
+    if (!deviceId) {
+      return undefined;
+    }
+
+    return device?.deviceId === deviceId || !device?.deviceId ? device ?? undefined : undefined;
+  }, [device, deviceId]);
+
   const monitor = useMemo(() => {
     if (!patient) {
       return null;
     }
 
     void now;
-    return buildPatientMonitor(patientId, patient, telemetry ?? undefined, device ?? undefined, alerts);
-  }, [alerts, device, now, patient, patientId, telemetry]);
+    return buildPatientMonitor(
+      patientId,
+      patient,
+      telemetry ?? undefined,
+      activeDevice,
+      alerts
+    );
+  }, [activeDevice, alerts, now, patient, patientId, telemetry]);
 
   const configurationError =
     !firebaseRealtimeDatabaseReady

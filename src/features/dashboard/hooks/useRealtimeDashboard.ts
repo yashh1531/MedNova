@@ -37,8 +37,10 @@ function getSignature(value: string[]) {
 }
 
 export function useRealtimeDashboard(
-  nurseId: string | undefined
+  nurseId: string | undefined,
+  hospitalId?: string
 ): RealtimeDashboardState {
+  void hospitalId;
   const [patients, setPatients] = useState<SnapshotValue<FirebasePatientRecord>>(
     {}
   );

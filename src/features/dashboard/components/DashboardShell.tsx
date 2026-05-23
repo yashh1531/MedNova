@@ -1,8 +1,9 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { AlertCircle, Database } from "lucide-react";
 import { useAuth } from "@/features/auth";
+import { acknowledgePatientAlert } from "@/features/dashboard/services/realtime-database";
 import { PatientCard } from "@/features/patients/components/PatientCard";
 import { EmergencyAlertPanel } from "@/features/dashboard/components/EmergencyAlertPanel";
 import { PatientGridSkeleton } from "@/features/dashboard/components/PatientGridSkeleton";
@@ -105,7 +106,8 @@ function DashboardNotice({
 }
 
 export function DashboardShell() {
-  const { nurse } = useAuth();
+  const { nurse, session } = useAuth();
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const {
     patients,
     devices,
@@ -114,7 +116,7 @@ export function DashboardShell() {
     error,
     connectionStatus,
     lastSyncedAt
-  } = useRealtimeDashboard(nurse?.uid);
+  } = useRealtimeDashboard(session?.uid ?? nurse?.uid, session?.hospitalId);
   const emergencyCount = useMemo(
     () =>
       patients.filter((patient) => patient.condition === "emergency").length,
@@ -124,15 +126,32 @@ export function DashboardShell() {
     (device) => device.status === "online"
   ).length;
 
+  const nurseUid = session?.uid ?? nurse?.uid;
+
+  async function handleAcknowledge(patient: (typeof patients)[number]) {
+    if (!nurseUid || patient.alertTypes.length === 0) {
+      return;
+    }
+
+    const primaryType = patient.alertTypes[0];
+    await acknowledgePatientAlert({
+      patientId: patient.patientId,
+      alertType: primaryType,
+      nurseId: nurseUid,
+      severity: patient.alertSeverity === "emergency" ? "emergency" : "warning",
+      createdAt: patient.lastUpdatedTimestamp
+    });
+  }
+
   return (
     <main className="min-h-screen overflow-hidden bg-background text-foreground">
       <div className="pointer-events-none fixed inset-0 bg-[linear-gradient(135deg,rgba(255,255,255,0.92)_0%,rgba(230,235,250,0.86)_42%,rgba(202,211,232,0.72)_100%)]" />
       <div className="pointer-events-none fixed inset-x-0 top-0 h-72 bg-[linear-gradient(180deg,rgba(255,255,255,0.72),rgba(255,255,255,0))]" />
       <div className="relative flex min-h-screen">
-        <Sidebar />
+        <Sidebar mobileOpen={mobileNavOpen} onClose={() => setMobileNavOpen(false)} />
 
         <div className="min-w-0 flex-1">
-          <TopHeader />
+          <TopHeader onMenuClick={() => setMobileNavOpen(true)} />
 
           <div className="px-4 py-6 sm:px-6 lg:px-8">
             <section className="mb-6 overflow-hidden rounded-2xl border border-indigo-100 bg-white/62 shadow-[0_28px_70px_rgba(58,53,92,0.10)] backdrop-blur-xl">
@@ -218,13 +237,25 @@ export function DashboardShell() {
                 ) : (
                   <div className="grid gap-5 md:grid-cols-2 2xl:grid-cols-3">
                     {patients.map((patient) => (
-                      <PatientCard key={patient.id} patient={patient} />
+                      <PatientCard
+                        key={patient.id}
+                        patient={patient}
+                        showActions
+                        onAcknowledge={(selected) => {
+                          void handleAcknowledge(selected);
+                        }}
+                      />
                     ))}
                   </div>
                 )}
               </div>
 
-              <EmergencyAlertPanel patients={patients} />
+              <EmergencyAlertPanel
+                patients={patients}
+                onAcknowledge={(selected) => {
+                  void handleAcknowledge(selected);
+                }}
+              />
             </section>
           </div>
         </div>

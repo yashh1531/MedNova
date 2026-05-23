@@ -6,16 +6,27 @@ import {
   orderByChild,
   query,
   ref,
+  serverTimestamp,
+  update,
   type DataSnapshot,
   type Query
 } from "firebase/database";
 import { getRealtimeDatabase } from "@/lib/firebase/database";
+import { firebasePaths } from "@/lib/firebase/paths";
 import type {
   FirebaseAlertRecord,
   FirebaseDeviceRecord,
   FirebasePatientRecord,
   FirebaseTelemetryRecord
 } from "@/features/dashboard/types";
+import type {
+  AttendanceSession,
+  HospitalRecord,
+  NurseRecord,
+  PerformanceLog,
+  ResponseLog
+} from "@/types/mednova";
+import { recordAlertResponse } from "@/features/operations/session-tracking";
 
 export { writeEsp32TelemetryPayload } from "@/features/esp32";
 
@@ -233,4 +244,111 @@ export function subscribeToPatientAlerts(
     },
     (error) => onError(error)
   );
+}
+
+export function subscribeToAllPatients(
+  onChange: (patients: SnapshotValue<FirebasePatientRecord>) => void,
+  onError: ErrorHandler
+) {
+  const database = getRealtimeDatabase();
+  return onValueRecord<FirebasePatientRecord>(
+    ref(database, firebasePaths.patients),
+    onChange,
+    onError
+  );
+}
+
+export function subscribeToAllNurses(
+  onChange: (nurses: SnapshotValue<NurseRecord>) => void,
+  onError: ErrorHandler
+) {
+  const database = getRealtimeDatabase();
+  return onValueRecord<NurseRecord>(
+    ref(database, firebasePaths.nurses),
+    onChange,
+    onError
+  );
+}
+
+export function subscribeToHospital(
+  hospitalId: string,
+  onChange: (hospital: HospitalRecord | null) => void,
+  onError: ErrorHandler
+) {
+  const database = getRealtimeDatabase();
+  const hospitalRef = ref(database, `${firebasePaths.hospitals}/${hospitalId}`);
+
+  return onValue(
+    hospitalRef,
+    (snapshot) => onChange((snapshot.val() as HospitalRecord | null) ?? null),
+    (error) => onError(error)
+  );
+}
+
+export function subscribeToAttendance(
+  onChange: (attendance: SnapshotValue<SnapshotValue<AttendanceSession>>) => void,
+  onError: ErrorHandler
+) {
+  const database = getRealtimeDatabase();
+  return onValueRecord<SnapshotValue<AttendanceSession>>(
+    ref(database, firebasePaths.attendance),
+    onChange,
+    onError
+  );
+}
+
+export function subscribeToPerformanceLogs(
+  onChange: (logs: SnapshotValue<SnapshotValue<PerformanceLog>>) => void,
+  onError: ErrorHandler
+) {
+  const database = getRealtimeDatabase();
+  return onValueRecord<SnapshotValue<PerformanceLog>>(
+    ref(database, firebasePaths.performanceLogs),
+    onChange,
+    onError
+  );
+}
+
+export function subscribeToResponseLogs(
+  onChange: (logs: SnapshotValue<SnapshotValue<ResponseLog>>) => void,
+  onError: ErrorHandler
+) {
+  const database = getRealtimeDatabase();
+  return onValueRecord<SnapshotValue<ResponseLog>>(
+    ref(database, firebasePaths.responseLogs),
+    onChange,
+    onError
+  );
+}
+
+export async function acknowledgePatientAlert(params: {
+  patientId: string;
+  alertType: string;
+  nurseId: string;
+  severity: "warning" | "emergency";
+  createdAt?: string | number;
+}) {
+  const database = getRealtimeDatabase();
+  const timestamp = serverTimestamp();
+  const createdAtMs =
+    typeof params.createdAt === "number"
+      ? params.createdAt
+      : params.createdAt
+        ? Date.parse(params.createdAt)
+        : Date.now();
+  const responseTimeMs = Math.max(0, Date.now() - (Number.isNaN(createdAtMs) ? Date.now() : createdAtMs));
+
+  await update(ref(database), {
+    [`alerts/${params.patientId}/${params.alertType}/acknowledged`]: true,
+    [`alerts/${params.patientId}/${params.alertType}/acknowledgedBy`]: params.nurseId,
+    [`alerts/${params.patientId}/${params.alertType}/updatedAt`]: timestamp
+  });
+
+  await recordAlertResponse({
+    nurseId: params.nurseId,
+    patientId: params.patientId,
+    alertType: params.alertType as Parameters<typeof recordAlertResponse>[0]["alertType"],
+    severity: params.severity,
+    responseTimeMs
+  });
 }

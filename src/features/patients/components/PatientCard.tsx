@@ -1,13 +1,19 @@
+"use client";
+
+import Link from "next/link";
 import {
   Activity,
+  CheckCircle2,
   Droplets,
   Gauge,
+  Monitor,
   Radio,
   Timer,
   UserRound
 } from "lucide-react";
 import { StatusBadge } from "@/components/StatusBadge";
 import type { PatientMonitor } from "@/features/dashboard/types";
+import { getAlertMessage } from "@/features/dashboard/utils/monitoring";
 
 function getConditionTone(condition: PatientMonitor["condition"]) {
   if (condition === "emergency") {
@@ -32,8 +38,21 @@ function formatLabel(value: string) {
     .replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
-export function PatientCard({ patient }: { patient: PatientMonitor }) {
+export function PatientCard({
+  patient,
+  showActions = false,
+  onAcknowledge
+}: {
+  patient: PatientMonitor;
+  showActions?: boolean;
+  onAcknowledge?: (patient: PatientMonitor) => void;
+}) {
   const isEmergency = patient.condition === "emergency";
+  const canAcknowledge =
+    showActions &&
+    onAcknowledge &&
+    patient.alertSeverity !== "none" &&
+    patient.condition !== "stable";
 
   return (
     <article
@@ -86,6 +105,12 @@ export function PatientCard({ patient }: { patient: PatientMonitor }) {
         </div>
       </div>
 
+      {patient.alertSeverity !== "none" ? (
+        <p className="mb-4 rounded-lg border border-indigo-100 bg-[#f7f8fd] px-3 py-2 text-sm text-[#77839d]">
+          {getAlertMessage(patient)}
+        </p>
+      ) : null}
+
       <div className="grid grid-cols-2 gap-x-4 gap-y-4 border-t border-indigo-100 pt-4 text-sm">
         <div>
           <span className="mb-2 flex items-center gap-2 text-[#77839d]">
@@ -122,6 +147,28 @@ export function PatientCard({ patient }: { patient: PatientMonitor }) {
           <p className="font-semibold text-[#2b2448]">{patient.lastUpdated}</p>
         </div>
       </div>
+
+      {showActions ? (
+        <div className="mt-4 flex flex-wrap gap-2 border-t border-indigo-100 pt-4">
+          <Link
+            href={`/bedside/${encodeURIComponent(patient.patientId)}`}
+            className="inline-flex items-center gap-2 rounded-full border border-indigo-100 bg-white px-3 py-2 text-xs font-semibold text-[#2b2448] transition hover:border-primary/30"
+          >
+            <Monitor className="h-3.5 w-3.5" aria-hidden="true" />
+            Bedside View
+          </Link>
+          {canAcknowledge ? (
+            <button
+              type="button"
+              onClick={() => onAcknowledge?.(patient)}
+              className="inline-flex items-center gap-2 rounded-full bg-[#2b2448] px-3 py-2 text-xs font-semibold text-white transition hover:bg-[#3a315f]"
+            >
+              <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+              Acknowledge Alert
+            </button>
+          ) : null}
+        </div>
+      ) : null}
     </article>
   );
 }

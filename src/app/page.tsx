@@ -1,10 +1,5 @@
-import { AuthGate } from "@/features/auth";
-import { DashboardShell } from "@/features/dashboard";
+import { RoleRedirect } from "@/components/RoleRedirect";
 
 export default function HomePage() {
-  return (
-    <AuthGate>
-      <DashboardShell />
-    </AuthGate>
-  );
+  return <RoleRedirect />;
 }

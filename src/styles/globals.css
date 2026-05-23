@@ -47,3 +47,20 @@ body {
 ::selection {
   background: hsl(var(--primary) / 0.16);
 }
+
+@media print {
+  body {
+    background: white;
+    color: #2b2448;
+  }
+
+  aside,
+  header button,
+  nav {
+    display: none !important;
+  }
+
+  #reports {
+    break-inside: avoid;
+  }
+}

@@ -3,7 +3,7 @@
 import { Bell, LogOut, Menu, Search, ShieldCheck } from "lucide-react";
 import { useAuth } from "@/features/auth";
 
-export function TopHeader() {
+export function TopHeader({ onMenuClick }: { onMenuClick?: () => void }) {
   const { nurse, signOut } = useAuth();
 
   return (
@@ -12,6 +12,7 @@ export function TopHeader() {
         <div className="flex items-center gap-3">
           <button
             type="button"
+            onClick={onMenuClick}
             className="grid h-10 w-10 place-items-center rounded-md border border-indigo-100 bg-white/70 text-muted lg:hidden"
             aria-label="Open navigation"
           >

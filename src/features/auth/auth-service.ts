@@ -10,14 +10,29 @@ import {
   type User
 } from "firebase/auth";
 import { firebaseAuth } from "@/lib/firebase/client";
-import type { NurseSession, SignInCredentials } from "@/features/auth/types";
+import {
+  buildAuthSession,
+  fetchUserProfile
+} from "@/features/auth/user-profile-service";
+import type { AuthSession, SignInCredentials } from "@/features/auth/types";
+import type { UserRole } from "@/types/mednova";
 
-export function mapFirebaseUserToNurse(user: User): NurseSession {
+export function mapFirebaseUserToNurse(user: User) {
   return {
     uid: user.uid,
     email: user.email,
     displayName: user.displayName
   };
+}
+
+export async function resolveAuthSession(user: User): Promise<AuthSession> {
+  const profile = await fetchUserProfile(
+    user.uid,
+    user.email,
+    user.displayName
+  );
+
+  return buildAuthSession(user.uid, user.email, user.displayName, profile);
 }
 
 export function subscribeToNurseAuth(
@@ -32,7 +47,11 @@ export function subscribeToNurseAuth(
   return onAuthStateChanged(firebaseAuth, onChange, onError);
 }
 
-export async function signInNurse({ email, password }: SignInCredentials) {
+export async function signInNurse({
+  email,
+  password,
+  expectedRole
+}: SignInCredentials) {
   if (!firebaseAuth) {
     throw new Error("Firebase is not configured for this environment.");
   }
@@ -43,8 +62,16 @@ export async function signInNurse({ email, password }: SignInCredentials) {
     email,
     password
   );
+  const session = await resolveAuthSession(credential.user);
 
-  return mapFirebaseUserToNurse(credential.user);
+  if (expectedRole && session.role !== expectedRole) {
+    await signOut(firebaseAuth);
+    throw new Error(
+      `This account is registered as ${session.role}. Use the ${session.role} login portal.`
+    );
+  }
+
+  return session;
 }
 
 export async function signOutNurse() {
@@ -77,4 +104,8 @@ export function getAuthErrorMessage(error: unknown) {
   }
 
   return error.message;
+}
+
+export function hasRole(session: AuthSession | null, role: UserRole) {
+  return session?.role === role;
 }

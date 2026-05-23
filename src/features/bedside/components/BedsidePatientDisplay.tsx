@@ -131,7 +131,11 @@ export function BedsidePatientDisplay({ patientId }: { patientId: string }) {
               </p>
             </div>
             <div
-              className="grid h-32 w-32 place-items-center rounded-full border border-white/10 bg-black/30 sm:h-40 sm:w-40"
+              className={`grid h-32 w-32 place-items-center rounded-full border bg-black/30 sm:h-40 sm:w-40 ${
+                monitor?.condition === "emergency"
+                  ? "animate-pulse border-rose-400/60 shadow-[0_0_50px_rgba(251,113,133,0.45)]"
+                  : "border-white/10"
+              }`}
               style={{
                 background: `conic-gradient(currentColor ${salineLevel}%, rgba(255,255,255,0.08) 0)`
               }}
